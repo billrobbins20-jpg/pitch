@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pitch">
+<title>Pitch</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#000,#fff);--sub:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.6));--sep:light-dark(rgba(60,60,67,.18),rgba(84,84,88,.6));--fill:light-dark(rgba(118,118,128,.12),rgba(118,118,128,.24));--blue:light-dark(#007aff,#0a84ff);--green:light-dark(#34c759,#30d158);--orange:light-dark(#ff9500,#ff9f0a);--red:light-dark(#ff3b30,#ff453a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 32px) calc(env(safe-area-inset-left) + 16px)}
+.card{background:var(--card);border-radius:22px;padding:18px}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:0;border-radius:999px;min-height:44px;padding:0 20px;font-weight:600}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{margin:8px 4px 14px}
+h1{font-size:34px;line-height:1.1;font-weight:700;letter-spacing:.01em;margin:0}
+header p{margin:2px 0 0;color:var(--sub);font-size:15px}
+</style>
+<header>
+  <h1>Pitch Trainer</h1>
+  <p>Hear a note. Sing it back. See how close you got.</p>
+</header>
+
+<style>
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:10px;padding:2px;margin-bottom:18px}
+.seg button{border-radius:8px;min-height:34px;font-size:14px;font-weight:600;background:transparent;padding:0 8px}
+.seg button[aria-pressed=true]{background:light-dark(#fff,#636366);box-shadow:0 3px 8px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.04)}
+.note{text-align:center}
+#target{display:block;font-size:84px;font-weight:700;line-height:1;letter-spacing:-.02em;font-feature-settings:"tnum"}
+#sungline{color:var(--sub);font-size:15px;margin-top:4px;min-height:21px}
+#meter{position:relative;height:72px;margin:18px 4px 0}
+#ticks{position:absolute;inset:18px 0;background:repeating-linear-gradient(to right,var(--sep) 0 1.5px,transparent 1.5px 5%);background-size:calc(100% + 1.5px) 100%}
+#zone{position:absolute;top:12px;bottom:12px;left:37.5%;width:25%;border-radius:8px;background:color-mix(in srgb,var(--green) 16%,transparent)}
+#mid{position:absolute;top:8px;bottom:8px;left:50%;width:2px;margin-left:-1px;background:var(--ink);border-radius:2px;opacity:.5}
+#needle{position:absolute;top:0;bottom:0;left:50%;width:6px;margin-left:-3px;border-radius:3px;background:var(--sub);opacity:0;transition:left .12s ease-out,background-color .2s}
+.scale{position:relative;height:18px;font-size:12px;color:var(--sub);margin:2px 4px 0;font-feature-settings:"tnum"}
+.scale span{position:absolute;transform:translateX(-50%)}
+.scale span:first-child{transform:none}.scale span:last-child{transform:translateX(-100%)}
+#readout{text-align:center;font-size:20px;font-weight:600;min-height:28px;margin-top:12px}
+#trace{width:100%;height:110px;display:block;border-radius:14px;background:var(--fill);margin-top:14px}
+#status{text-align:center;color:var(--sub);font-size:15px;margin:14px 0 8px;min-height:21px}
+#bar{height:4px;border-radius:2px;background:var(--fill);overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--blue)}
+#result{display:none;align-items:center;gap:16px;margin-top:16px;padding:14px;border-radius:16px;background:var(--fill)}
+#result svg{flex:none}
+#score{font-size:28px;font-weight:700;line-height:1;font-feature-settings:"tnum"}
+#verdict{margin:4px 0 0;font-size:15px;color:var(--sub)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+#go{grid-column:1/-1;background:var(--blue);color:#fff;min-height:52px;font-size:17px}
+.actions .alt{background:var(--fill);color:var(--blue)}
+</style>
+<section class="card" aria-live="polite">
+  <div class="seg" role="group" aria-label="Mode">
+    <button id="modePractice" aria-pressed="true">Practice</button>
+    <button id="modeTuner" aria-pressed="false">Tuner</button>
+  </div>
+  <div class="note">
+    <span id="target">–</span>
+    <div id="sungline"></div>
+  </div>
+  <div id="meter" aria-hidden="true"><div id="zone"></div><div id="ticks"></div><div id="mid"></div><div id="needle"></div></div>
+  <div class="scale"><span style="left:0">−100¢</span><span style="left:25%">−50</span><span style="left:50%">0</span><span style="left:75%">+50</span><span style="left:100%">+100¢</span></div>
+  <div id="readout"></div>
+  <canvas id="trace" aria-label="Your pitch over time against the target"></canvas>
+  <div id="status">Tap Start, then allow the microphone.</div>
+  <div id="bar"><i></i></div>
+  <div id="result">
+    <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--sep)" stroke-width="8"/><circle id="ring" cx="32" cy="32" r="26" fill="none" stroke="var(--green)" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 164" transform="rotate(-90 32 32)"/></svg>
+    <div><div id="score">0%</div><p id="verdict"></p></div>
+  </div>
+  <div class="actions">
+    <button id="go">Start</button>
+    <button class="alt" id="again" disabled>Try Again</button>
+    <button class="alt" id="hear" disabled>Hear Note</button>
+  </div>
+</section>
+
+<style>
+h2{font-size:22px;font-weight:700;margin:28px 4px 8px}
+.list{background:var(--card);border-radius:14px;overflow:hidden}
+.list>label,.list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 16px;position:relative}
+.list>*+*::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.list select{appearance:none;-webkit-appearance:none;border:0;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1 5l4-4 4 4M1 9l4 4 4-4' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right center;padding:0 18px 0 0;color:var(--sub);font-size:17px;text-align:right;min-height:44px;max-width:60%}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:16px;background:var(--fill);position:relative;cursor:pointer;transition:background .2s;margin:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .2s}
+.sw:checked{background:var(--green)}.sw:checked::after{transform:translateX(20px)}
+.foot{color:var(--sub);font-size:13px;margin:8px 16px 0}
+</style>
+<h2>Settings</h2>
+<section class="list" id="settings">
+  <label>Lowest note<select id="lo"></select></label>
+  <label>Highest note<select id="hi"></select></label>
+  <label>Order<select id="order"><option value="random">Random</option><option value="up">Low to high</option><option value="down">High to low</option><option value="weak">Weakest notes most</option></select></label>
+  <label>Singing time<select id="dur"><option value="2.5">2.5 sec</option><option value="3.5" selected>3.5 sec</option><option value="5">5 sec</option></select></label>
+  <label>Hands-free<input type="checkbox" class="sw" id="auto"></label>
+  <label>Guide note<select id="guide"><option value="off">Off</option><option value="blips">Blips</option><option value="constant">Constant</option></select></label>
+</section>
+<p class="foot">Guide note plays the target while you sing. Constant keeps the note playing the whole time you sing, so you can lock onto it. Wear headphones, or the mic will hear the note instead of you. Blips plays short bursts and only listens in the gaps, so it works without headphones.</p>
+
+<style>
+.rows{padding:6px 0}
+.row{display:grid;grid-template-columns:3em minmax(0,1fr) 3em;align-items:center;gap:12px;padding:7px 16px;font-size:15px}
+.track{height:8px;border-radius:4px;background:var(--fill);overflow:hidden}
+.track i{display:block;height:100%;border-radius:4px}
+.row span:last-child{text-align:right;color:var(--sub);font-feature-settings:"tnum"}
+.empty{color:var(--sub);font-size:15px;padding:14px 16px;margin:0}
+#log>div span:last-child{color:var(--sub);font-feature-settings:"tnum"}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.tools button{background:var(--card);color:var(--blue)}
+#clear{color:var(--red)!important}
+#copied{text-align:center;color:var(--sub);font-size:13px;min-height:18px;margin-top:8px}
+</style>
+<h2>Notes</h2>
+<section class="list"><div class="rows" id="perNote" style="display:block;padding:6px 0"><p class="empty">Your average for each note shows here after a few tries.</p></div></section>
+<h2>Recent</h2>
+<section class="list" id="log"><p class="empty">No tries yet.</p></section>
+<div class="tools">
+  <button id="copy">Copy Results</button>
+  <button id="clear">Clear History</button>
+</div>
+<div id="copied"></div>
+<p class="foot">100 cents is one semitone, the same as one fret on a guitar. The needle shows up to one semitone either way and the graph up to two. Your score is the share of the note held within 25 cents of the target. The right note in another octave still counts, and is flagged.</p>
+
+</main>
+
+<script>
+{
+const NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const nm=m=>NAMES[((m%12)+12)%12]+(Math.floor(m/12)-1);
+const hz=m=>440*2**((m-69)/12);
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const probe=document.createElement('span');probe.style.display='none';document.body.append(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+const colFor=v=>v>=70?'var(--green)':v>=45?'var(--orange)':'var(--red)';
+
+// settings
+const lo=$('lo'),hi=$('hi');
+for(let m=36;m<=67;m++){lo.add(new Option(nm(m),m));hi.add(new Option(nm(m),m))}
+const s=store.get('pt-settings',{lo:45,hi:52,order:'random',dur:'3.5',auto:false,guide:'off'});
+lo.value=s.lo;hi.value=s.hi;$('order').value=s.order;$('dur').value=s.dur;$('auto').checked=!!s.auto;$('guide').value=s.guide||(s.drone?'blips':'off');
+const saveSettings=()=>store.set('pt-settings',{lo:+lo.value,hi:+hi.value,order:$('order').value,dur:$('dur').value,auto:$('auto').checked,guide:$('guide').value});
+for(const id of['lo','hi','order','dur','auto','guide'])$(id).addEventListener('change',()=>{if(+lo.value>+hi.value)hi.value=lo.value;saveSettings();seqPos=-1});
+
+let history=store.get('pt-history',[]);
+
+// audio
+let ctx=null,analyser=null,stream=null,buf=null,timer=null,mode='idle',target=null,frames=[],seqPos=-1,autoT=null;
+
+async function initMic(){
+  if(stream)return true;
+  try{
+    ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+    await ctx.resume();
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=ctx.createMediaStreamSource(stream);
+    analyser=ctx.createAnalyser();analyser.fftSize=2048;src.connect(analyser);
+    buf=new Float32Array(analyser.fftSize);
+    return true;
+  }catch(e){
+    status('Microphone access was blocked. Allow it in your browser or phone settings, then tap Start again.');
+    return false;
+  }
+}
+
+function playTone(m,dur=1.5,vol=.35){
+  const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+  const amps=[0,1,.7,.45,.3,.18,.1];
+  o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(amps.length),new Float32Array(amps)));
+  o.frequency.value=hz(m);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(vol/7,t+dur-.06);g.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+dur);
+  return new Promise(r=>setTimeout(r,dur*1000+150));
+}
+
+// YIN pitch detection
+function detect(){
+  analyser.getFloatTimeDomainData(buf);
+  const sr=ctx.sampleRate,n=buf.length,half=n>>1;
+  let rms=0;for(let i=0;i<n;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/n);
+  if(rms<.008)return null;
+  const tMin=Math.floor(sr/1000),tMax=Math.min(half-2,Math.floor(sr/65));
+  const d=new Float32Array(tMax+2);
+  for(let tau=1;tau<=tMax+1;tau++){let s=0;for(let i=0;i<half;i++){const x=buf[i]-buf[i+tau];s+=x*x}d[tau]=s}
+  let run=0;d[0]=1;for(let tau=1;tau<=tMax+1;tau++){run+=d[tau];d[tau]=run?d[tau]*tau/run:1}
+  let tau=-1;
+  for(let t=tMin;t<=tMax;t++){if(d[t]<.15){while(t+1<=tMax&&d[t+1]<d[t])t++;tau=t;break}}
+  if(tau<2)return null;
+  const a=d[tau-1],b=d[tau],c=d[tau+1],den=a-2*b+c,sh=den?(a-c)/(2*den):0;
+  return sr/(tau+sh);
+}
+
+const centsOf=(f,m)=>1200*Math.log2(f/hz(m));
+const fold=c=>((c+600)%1200+1200)%1200-600;
+
+// smoothing: median of the last 5 readings, then an easing average
+let recent=[],smooth=null,trail=[],trailSec=4;
+function resetSmooth(){recent=[];smooth=null}
+function smoothed(c){
+  recent.push(c);if(recent.length>5)recent.shift();
+  const med=[...recent].sort((a,b)=>a-b)[recent.length>>1];
+  smooth=smooth==null||Math.abs(med-smooth)>300?med:smooth+.35*(med-smooth);
+  return smooth;
+}
+function describe(c){
+  const a=Math.abs(c),dir=c<0?'flat':'sharp',fix=c<0?'go up':'come down';
+  if(a<=10)return'Right on it';
+  if(a<=25)return`${Math.round(a)}¢ ${dir} · in the zone`;
+  if(a<100)return`${Math.round(a)}¢ ${dir} · ${fix} a little`;
+  const st=Math.round(a/50)/2;
+  return`${st} semitone${st===1?'':'s'} ${dir} · ${fix}`;
+}
+function showNeedle(c){
+  const nd=$('needle'),rd=$('readout');
+  if(c==null){nd.style.opacity=.3;return}
+  const x=Math.max(-100,Math.min(100,c)),a=Math.abs(c);
+  nd.style.opacity=1;nd.style.left=(50+x/2)+'%';
+  const col=a<=25?'var(--green)':a<=50?'var(--orange)':'var(--red)';
+  nd.style.background=col;rd.style.color=col;rd.textContent=describe(c);
+}
+function clearNeedle(){$('needle').style.opacity=0;$('readout').textContent=''}
+function drawTrace(){
+  const cv=$('trace'),w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1;
+  if(!w)return;
+  if(cv.width!==Math.round(w*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
+  const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
+  const range=200,y=c=>h/2-Math.max(-range,Math.min(range,c))/range*(h/2-6);
+  g.fillStyle=css('--green');g.globalAlpha=.18;g.fillRect(0,y(25),w,y(-25)-y(25));g.globalAlpha=1;
+  g.strokeStyle=css('--sep');g.lineWidth=1;g.setLineDash([3,4]);
+  for(const c of[-100,100]){g.beginPath();g.moveTo(0,y(c));g.lineTo(w,y(c));g.stroke()}
+  g.setLineDash([]);g.fillStyle=css('--sub');g.font='11px -apple-system,system-ui,sans-serif';
+  g.fillText('+1 semitone',8,y(100)-4);g.fillText('−1 semitone',8,y(-100)+13);
+  if(!trail.length)return;
+  g.strokeStyle=css('--blue');g.lineWidth=2.5;g.lineJoin='round';g.lineCap='round';g.beginPath();let pen=false;
+  for(const p of trail){if(p.c==null){pen=false;continue}const x=p.t/trailSec*w;pen?g.lineTo(x,y(p.c)):g.moveTo(x,y(p.c));pen=true}
+  g.stroke();
+}
+const traceObs=new ResizeObserver(drawTrace);traceObs.observe($('trace'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawTrace);
+
+function status(t){$('status').textContent=t}
+
+function pickNote(){
+  const a=+lo.value,b=+hi.value,ord=$('order').value;
+  if(ord==='weak'){
+    const by={};for(const h of history.slice(0,150))(by[h.n]=by[h.n]||[]).push(h.s);
+    const pool=[];for(let m=a;m<=b;m++){const v=by[m]?by[m].reduce((x,y)=>x+y,0)/by[m].length:50;pool.push([m,110-v])}
+    let r=Math.random()*pool.reduce((x,p)=>x+p[1],0);
+    for(const [m,w] of pool){if((r-=w)<=0)return m}
+    return pool[pool.length-1][0];
+  }
+  if(ord==='random'){let m;do{m=a+Math.floor(Math.random()*(b-a+1))}while(b>a&&m===target);return m}
+  const notes=[];for(let m=a;m<=b;m++)notes.push(m);if(ord==='down')notes.reverse();
+  seqPos=(seqPos+1)%notes.length;return notes[seqPos];
+}
+
+let droneStop=null;
+function startDrone(m){
+  const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+  const amps=[0,1,.55,.3,.15];
+  o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(amps.length),new Float32Array(amps)));
+  o.frequency.value=hz(m);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.08);
+  o.connect(g).connect(ctx.destination);o.start(t);
+  droneStop=()=>{const e=ctx.currentTime;g.gain.cancelScheduledValues(e);g.gain.setValueAtTime(g.gain.value,e);g.gain.linearRampToValueAtTime(0,e+.12);o.stop(e+.15);droneStop=null};
+}
+function stopListening(){clearInterval(timer);timer=null;if(droneStop)droneStop()}
+
+function setMode(m){
+  $('modePractice').setAttribute('aria-pressed',m!=='free');$('modeTuner').setAttribute('aria-pressed',m==='free');
+}
+
+async function round(same){
+  clearTimeout(autoT);stopListening();setMode('round');
+  if(!await initMic())return;
+  if(!same||target==null)target=pickNote();
+  mode='round';
+  setButtons(true);
+  $('result').style.display='none';
+  $('target').textContent=nm(target);$('sungline').textContent='';clearNeedle();trail=[];drawTrace();
+  $('bar').firstElementChild.style.width='0';
+  status('Listen…');
+  await playTone(target);
+  if(mode!=='round')return;
+  const guide=$('guide').value;
+  if(guide==='constant')startDrone(target);
+  status(guide==='constant'?'Sing with the note and match it.':guide==='blips'?'Sing along. The note keeps blipping to guide you.':'Your turn. Sing it!');
+  listen(+$('dur').value*(guide==='blips'?1.4:1),guide==='blips');
+}
+
+function listen(sec,withNote){
+  frames=[];trail=[];trailSec=sec;resetSmooth();const t0=performance.now();let onset=null,nextPulse=withNote?.6:Infinity,muteUntil=0;
+  timer=setInterval(()=>{
+    const el=(performance.now()-t0)/1000;
+    $('bar').firstElementChild.style.width=Math.min(100,el/sec*100)+'%';
+    if(el>=nextPulse&&el<sec-.8){playTone(target,.4,.22);muteUntil=el+.62;nextPulse+=1.25}
+    if(el<muteUntil){trail.push({t:el,c:null});drawTrace();}
+    else{
+      const f=detect();
+      if(f){
+        const raw=centsOf(f,target),c=fold(raw),m=Math.round(69+12*Math.log2(f/440));
+        const sc=smoothed(c);
+        $('sungline').textContent='You’re singing '+nm(m);showNeedle(sc);trail.push({t:el,c:sc});
+        if(onset==null)onset=el;
+        if(el-onset>.25)frames.push({c,oct:Math.abs(raw)>600});
+      }else{showNeedle(null);trail.push({t:el,c:null})}
+      drawTrace();
+    }
+    if(el>=sec){stopListening();finish()}
+  },40);
+}
+
+function finish(){
+  setButtons(false);
+  if(frames.length<8){status('I didn’t hear much. Sing a bit louder or move closer, then try again.');mode='idle';return}
+  const inT=frames.filter(f=>Math.abs(f.c)<=25).length/frames.length;
+  const sorted=frames.map(f=>f.c).sort((a,b)=>a-b),med=sorted[sorted.length>>1];
+  const octv=frames.filter(f=>f.oct).length>frames.length/2;
+  const score=Math.round(inT*100);
+  const dir=Math.abs(med)<=10?'right on the note':Math.abs(med)<=25?(med<0?'a touch flat':'a touch sharp'):(med<0?`${Math.round(-med)} cents flat. Aim a little higher.`:`${Math.round(med)} cents sharp. Aim a little lower.`);
+  const word=score>=80?'Spot on.':score>=50?'Close.':'Keep at it.';
+  $('result').style.display='flex';
+  $('score').textContent=score+'%';
+  const ring=$('ring');ring.setAttribute('stroke-dasharray',`${(score/100*163.4).toFixed(1)} 164`);ring.setAttribute('stroke',colFor(score));
+  $('verdict').textContent=`${word} On average you were ${dir}${/\.$/.test(dir)?'':'.'}${octv?' Right note, different octave.':''}`;
+  status('Tap Next Note, or Try Again.');
+  history.unshift({n:target,s:score,c:Math.round(med),o:octv,t:Date.now()});history=history.slice(0,300);
+  store.set('pt-history',history);render();
+  mode='idle';
+  if($('auto').checked)autoT=setTimeout(()=>round(false),2200);
+}
+
+function setButtons(busy){
+  $('go').disabled=busy;$('again').disabled=busy||target==null;$('hear').disabled=busy||target==null;
+  $('go').textContent=target==null?'Start':'Next Note';
+}
+
+function render(){
+  const by={};for(const h of history.slice(0,150))(by[h.n]=by[h.n]||[]).push(h.s);
+  const keys=Object.keys(by).map(Number).sort((a,b)=>a-b);
+  $('perNote').innerHTML=keys.length?keys.map(k=>{const v=Math.round(by[k].reduce((a,b)=>a+b,0)/by[k].length);return `<div class="row"><span>${nm(k)}</span><div class="track"><i style="width:${v}%;background:${colFor(v)}"></i></div><span>${v}%</span></div>`}).join(''):'<p class="empty">Your average for each note shows here after a few tries.</p>';
+  $('log').innerHTML=history.length?history.slice(0,10).map(h=>`<div><span>${nm(h.n)}</span><span>${h.s}% · ${h.c>0?'+':''}${h.c}¢${h.o?' · octave':''}</span></div>`).join(''):'<p class="empty">No tries yet.</p>';
+}
+
+function startTuner(){
+  clearTimeout(autoT);
+  initMic().then(ok=>{
+    if(!ok)return;
+    stopListening();mode='free';setMode('free');$('result').style.display='none';
+    $('target').textContent='–';$('sungline').textContent='';clearNeedle();
+    status('Sing any note. The needle shows how close you are to the nearest note.');
+    setButtons(true);$('go').disabled=false;
+    let last=null,t0=performance.now();resetSmooth();trail=[];trailSec=6;drawTrace();
+    timer=setInterval(()=>{
+      const el=((performance.now()-t0)/1000)%6;if(trail.length&&el<trail[trail.length-1].t)trail=[];
+      const f=detect();if(!f){showNeedle(null);trail.push({t:el,c:null});drawTrace();return}
+      const mf=69+12*Math.log2(f/440),m=Math.round(mf);
+      if(m!==last){resetSmooth();last=m}
+      const c=smoothed((mf-m)*100);
+      $('target').textContent=nm(m);showNeedle(c);trail.push({t:el,c});drawTrace();
+    },40);
+  });
+}
+function stopTuner(){stopListening();mode='idle';setMode('round');status('Tap Start or Next Note.');clearNeedle();setButtons(false)}
+
+$('modeTuner').addEventListener('click',()=>{if(mode!=='free')startTuner()});
+$('modePractice').addEventListener('click',()=>{if(mode==='free')stopTuner()});
+$('go').addEventListener('click',()=>round(false));
+$('again').addEventListener('click',()=>round(true));
+$('hear').addEventListener('click',async()=>{if(await initMic()&&target!=null)playTone(target)});
+$('copy').addEventListener('click',async()=>{
+  const by={};for(const h of history.slice(0,150))(by[h.n]=by[h.n]||[]).push(h);
+  const lines=Object.keys(by).map(Number).sort((a,b)=>a-b).map(k=>{const a=by[k],s=Math.round(a.reduce((x,h)=>x+h.s,0)/a.length),c=Math.round(a.reduce((x,h)=>x+h.c,0)/a.length);return `${nm(k)}: ${s}% in tune, avg ${c>0?'+':''}${c} cents, ${a.length} tries`});
+  const txt='Pitch trainer results\n'+lines.join('\n');
+  try{await navigator.clipboard.writeText(txt);$('copied').textContent='Copied. Paste it to Claude.'}catch(e){$('copied').textContent='Copy was blocked here.'}
+});
+$('clear').addEventListener('click',()=>{const b=$('clear');if(b.dataset.sure){history=[];store.set('pt-history',history);render();b.textContent='Clear History';delete b.dataset.sure}else{b.dataset.sure=1;b.textContent='Tap Again to Clear'}});
+render();
+}
+</script>
+<script>
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
