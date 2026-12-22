@@ -1,6 +1,6 @@
 // Saves the app on your device so it opens without internet.
 // The page itself is fetched fresh when you're online (so updates arrive), and from the saved copy when you're not.
-const CACHE = 'pitch-v1';
+const CACHE = 'pitch-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

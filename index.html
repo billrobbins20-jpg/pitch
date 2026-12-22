@@ -111,6 +111,7 @@ h2{font-size:22px;font-weight:700;margin:28px 4px 8px}
   <label>Order<select id="order"><option value="random">Random</option><option value="up">Low to high</option><option value="down">High to low</option><option value="weak">Weakest notes most</option></select></label>
   <label>Singing time<select id="dur"><option value="2.5">2.5 sec</option><option value="3.5" selected>3.5 sec</option><option value="5">5 sec</option></select></label>
   <label>Hands-free<input type="checkbox" class="sw" id="auto"></label>
+  <label>Reference sound<select id="sound"><option value="ah">Voice (ah)</option><option value="oo">Voice (oo)</option><option value="guitar">Guitar</option><option value="tone">Tone</option></select></label>
   <label>Guide note<select id="guide"><option value="off">Off</option><option value="blips">Blips</option><option value="constant">Constant</option></select></label>
 </section>
 <p class="foot">Guide note plays the target while you sing. Constant keeps the note playing the whole time you sing, so you can lock onto it. Wear headphones, or the mic will hear the note instead of you. Blips plays short bursts and only listens in the gaps, so it works without headphones.</p>
@@ -155,10 +156,10 @@ const colFor=v=>v>=70?'var(--green)':v>=45?'var(--orange)':'var(--red)';
 // settings
 const lo=$('lo'),hi=$('hi');
 for(let m=36;m<=67;m++){lo.add(new Option(nm(m),m));hi.add(new Option(nm(m),m))}
-const s=store.get('pt-settings',{lo:45,hi:52,order:'random',dur:'3.5',auto:false,guide:'off'});
-lo.value=s.lo;hi.value=s.hi;$('order').value=s.order;$('dur').value=s.dur;$('auto').checked=!!s.auto;$('guide').value=s.guide||(s.drone?'blips':'off');
-const saveSettings=()=>store.set('pt-settings',{lo:+lo.value,hi:+hi.value,order:$('order').value,dur:$('dur').value,auto:$('auto').checked,guide:$('guide').value});
-for(const id of['lo','hi','order','dur','auto','guide'])$(id).addEventListener('change',()=>{if(+lo.value>+hi.value)hi.value=lo.value;saveSettings();seqPos=-1});
+const s=store.get('pt-settings',{lo:45,hi:52,order:'random',dur:'3.5',auto:false,guide:'off',sound:'ah'});
+lo.value=s.lo;hi.value=s.hi;$('order').value=s.order;$('dur').value=s.dur;$('auto').checked=!!s.auto;$('guide').value=s.guide||(s.drone?'blips':'off');$('sound').value=s.sound||'ah';
+const saveSettings=()=>store.set('pt-settings',{lo:+lo.value,hi:+hi.value,order:$('order').value,dur:$('dur').value,auto:$('auto').checked,guide:$('guide').value,sound:$('sound').value});
+for(const id of['lo','hi','order','dur','auto','guide','sound'])$(id).addEventListener('change',()=>{if(+lo.value>+hi.value)hi.value=lo.value;saveSettings();seqPos=-1});
 
 let history=store.get('pt-history',[]);
 
@@ -181,13 +182,48 @@ async function initMic(){
   }
 }
 
-function playTone(m,dur=1.5,vol=.35){
+function toneNote(m,dur=1.5,vol=.35){
   const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
   const amps=[0,1,.7,.45,.3,.18,.1];
   o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(amps.length),new Float32Array(amps)));
   o.frequency.value=hz(m);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(vol/7,t+dur-.06);g.gain.linearRampToValueAtTime(0,t+dur);
   o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+dur);
+}
+// Reference sounds: a sung "ah"/"oo" (formant voice), a nylon-guitar pluck, or the plain tone.
+const sound=()=>$('sound').value;
+function voiceNote(m,vol,vowel){
+  const t=ctx.currentTime,f=hz(m);
+  const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;
+  const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=5.2;
+  lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(f*.005,t+.6);lfo.connect(lg).connect(o.frequency);
+  const F=vowel==='oo'?[[300,1,60],[870,.3,90],[2240,.1,150]]:[[730,1,90],[1090,.55,110],[2440,.22,170]];
+  const pre=ctx.createBiquadFilter();pre.type='lowpass';pre.frequency.value=3200;o.connect(pre);
+  const mix=ctx.createGain();
+  for(const [fr,g,bw] of F){const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=fr;bp.Q.value=fr/bw;const gg=ctx.createGain();gg.gain.value=g*VOICE_GAIN;pre.connect(bp).connect(gg).connect(mix)}
+  const body=ctx.createOscillator(),bg=ctx.createGain();body.frequency.value=f;bg.gain.value=.35;lg.connect(body.frequency);body.connect(bg).connect(mix);
+  const env=ctx.createGain(),lv=vol*(vowel==='oo'?.4:.55);env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(lv,t+.09);
+  mix.connect(env).connect(ctx.destination);
+  for(const x of[o,lfo,body])x.start(t);
+  return e=>{e=Math.max(e,ctx.currentTime);env.gain.cancelScheduledValues(e);env.gain.setValueAtTime(lv,e);env.gain.linearRampToValueAtTime(0,e+.12);for(const x of[o,lfo,body])x.stop(e+.15)};
+}
+const VOICE_GAIN=6;
+function pluck(m,dur,vol){
+  const sr=ctx.sampleRate,f=hz(m),N=Math.max(2,Math.round(sr/f-.5)),len=Math.floor(sr*dur);
+  const b=ctx.createBuffer(1,len,sr),d=b.getChannelData(0),ring=new Float32Array(N);
+  let prev=0;for(let i=0;i<N;i++){prev=.5*prev+.5*(Math.random()*2-1);ring[i]=prev}
+  let idx=0,peak=0;
+  for(let i=0;i<len;i++){const a=ring[idx],nx=ring[(idx+1)%N];ring[idx]=.997*.5*(a+nx);d[i]=a;if(Math.abs(a)>peak)peak=Math.abs(a);idx=(idx+1)%N}
+  const s=ctx.createBufferSource(),g=ctx.createGain(),t=ctx.currentTime;s.buffer=b;s.playbackRate.value=f*(N+.5)/sr;
+  g.gain.setValueAtTime(vol*1.6/(peak||1),t);g.gain.setValueAtTime(vol*1.6/(peak||1),t+dur-.08);g.gain.linearRampToValueAtTime(0,t+dur);
+  s.connect(g).connect(ctx.destination);s.start(t);
+  return e=>{try{g.gain.cancelScheduledValues(e);g.gain.setValueAtTime(g.gain.value,e);g.gain.linearRampToValueAtTime(0,e+.08);s.stop(e+.1)}catch(_){}};
+}
+function playTone(m,dur=1.5,vol=.35){
+  const kind=sound();
+  if(kind==='guitar')pluck(m,dur,vol);
+  else if(kind==='ah'||kind==='oo'){const stop=voiceNote(m,vol*.9,kind);stop(ctx.currentTime+dur-.12)}
+  else toneNote(m,dur,vol);
   return new Promise(r=>setTimeout(r,dur*1000+150));
 }
 
@@ -274,6 +310,9 @@ function pickNote(){
 
 let droneStop=null;
 function startDrone(m){
+  const kind=sound();
+  if(kind==='ah'||kind==='oo'){const stop=voiceNote(m,.2,kind);droneStop=()=>{stop(ctx.currentTime);droneStop=null};return}
+  if(kind==='guitar'){let s=pluck(m,1.6,.22);const iv=setInterval(()=>{s=pluck(m,1.6,.22)},1400);droneStop=()=>{clearInterval(iv);s(ctx.currentTime);droneStop=null};return}
   const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
   const amps=[0,1,.55,.3,.15];
   o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(amps.length),new Float32Array(amps)));
