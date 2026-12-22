@@ -111,7 +111,7 @@ h2{font-size:22px;font-weight:700;margin:28px 4px 8px}
   <label>Order<select id="order"><option value="random">Random</option><option value="up">Low to high</option><option value="down">High to low</option><option value="weak">Weakest notes most</option></select></label>
   <label>Singing time<select id="dur"><option value="2.5">2.5 sec</option><option value="3.5" selected>3.5 sec</option><option value="5">5 sec</option></select></label>
   <label>Hands-free<input type="checkbox" class="sw" id="auto"></label>
-  <label>Reference sound<select id="sound"><option value="ah">Voice (ah)</option><option value="oo">Voice (oo)</option><option value="guitar">Guitar</option><option value="tone">Tone</option></select></label>
+  <label>Reference sound<select id="sound"><option value="guitar">Guitar</option><option value="voice">Voice</option><option value="tone">Tone</option></select></label>
   <label>Guide note<select id="guide"><option value="off">Off</option><option value="blips">Blips</option><option value="constant">Constant</option></select></label>
 </section>
 <p class="foot">Guide note plays the target while you sing. Constant keeps the note playing the whole time you sing, so you can lock onto it. Wear headphones, or the mic will hear the note instead of you. Blips plays short bursts and only listens in the gaps, so it works without headphones.</p>
@@ -138,7 +138,7 @@ h2{font-size:22px;font-weight:700;margin:28px 4px 8px}
   <button id="clear">Clear History</button>
 </div>
 <div id="copied"></div>
-<p class="foot">100 cents is one semitone, the same as one fret on a guitar. The needle shows up to one semitone either way and the graph up to two. Your score is the share of the note held within 25 cents of the target. The right note in another octave still counts, and is flagged.</p>
+<p class="foot">100 cents is one semitone, the same as one fret on a guitar. The needle shows up to one semitone either way and the graph up to two. Your score is the share of the note held within 25 cents of the target. The right note in another octave still counts, and is flagged. Guitar and voice samples from the FluidR3 GM soundfont by Frank Wen (CC BY 3.0).</p>
 
 </main>
 
@@ -156,8 +156,8 @@ const colFor=v=>v>=70?'var(--green)':v>=45?'var(--orange)':'var(--red)';
 // settings
 const lo=$('lo'),hi=$('hi');
 for(let m=36;m<=67;m++){lo.add(new Option(nm(m),m));hi.add(new Option(nm(m),m))}
-const s=store.get('pt-settings',{lo:45,hi:52,order:'random',dur:'3.5',auto:false,guide:'off',sound:'ah'});
-lo.value=s.lo;hi.value=s.hi;$('order').value=s.order;$('dur').value=s.dur;$('auto').checked=!!s.auto;$('guide').value=s.guide||(s.drone?'blips':'off');$('sound').value=s.sound||'ah';
+const s=store.get('pt-settings',{lo:45,hi:52,order:'random',dur:'3.5',auto:false,guide:'off',sound:'guitar'});
+lo.value=s.lo;hi.value=s.hi;$('order').value=s.order;$('dur').value=s.dur;$('auto').checked=!!s.auto;$('guide').value=s.guide||(s.drone?'blips':'off');$('sound').value=['guitar','voice','tone'].includes(s.sound)?s.sound:'guitar';
 const saveSettings=()=>store.set('pt-settings',{lo:+lo.value,hi:+hi.value,order:$('order').value,dur:$('dur').value,auto:$('auto').checked,guide:$('guide').value,sound:$('sound').value});
 for(const id of['lo','hi','order','dur','auto','guide','sound'])$(id).addEventListener('change',()=>{if(+lo.value>+hi.value)hi.value=lo.value;saveSettings();seqPos=-1});
 
@@ -190,41 +190,32 @@ function toneNote(m,dur=1.5,vol=.35){
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(vol/7,t+dur-.06);g.gain.linearRampToValueAtTime(0,t+dur);
   o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+dur);
 }
-// Reference sounds: a sung "ah"/"oo" (formant voice), a nylon-guitar pluck, or the plain tone.
+// Reference sounds: recorded nylon guitar and voice samples (FluidR3 GM, CC BY 3.0), or the plain tone.
 const sound=()=>$('sound').value;
-function voiceNote(m,vol,vowel){
-  const t=ctx.currentTime,f=hz(m);
-  const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;
-  const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=5.2;
-  lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(f*.005,t+.6);lfo.connect(lg).connect(o.frequency);
-  const F=vowel==='oo'?[[300,1,60],[870,.3,90],[2240,.1,150]]:[[730,1,90],[1090,.55,110],[2440,.22,170]];
-  const pre=ctx.createBiquadFilter();pre.type='lowpass';pre.frequency.value=3200;o.connect(pre);
-  const mix=ctx.createGain();
-  for(const [fr,g,bw] of F){const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=fr;bp.Q.value=fr/bw;const gg=ctx.createGain();gg.gain.value=g*VOICE_GAIN;pre.connect(bp).connect(gg).connect(mix)}
-  const body=ctx.createOscillator(),bg=ctx.createGain();body.frequency.value=f;bg.gain.value=.35;lg.connect(body.frequency);body.connect(bg).connect(mix);
-  const env=ctx.createGain(),lv=vol*(vowel==='oo'?.4:.55);env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(lv,t+.09);
-  mix.connect(env).connect(ctx.destination);
-  for(const x of[o,lfo,body])x.start(t);
-  return e=>{e=Math.max(e,ctx.currentTime);env.gain.cancelScheduledValues(e);env.gain.setValueAtTime(lv,e);env.gain.linearRampToValueAtTime(0,e+.12);for(const x of[o,lfo,body])x.stop(e+.15)};
+const SHARP={voice:{36:6.0,37:6.0,38:7.0,39:7.0,40:6.0,41:6.0,42:4.0,43:4.0,44:3.0,45:5.0,46:5.0,47:5.0,48:4.0,49:3.0,50:3.0,51:4.0,52:5.0,53:3.0,54:3.0,55:3.0,56:3.0,57:4.0,58:3.0,59:3.0,60:2.0,61:1.0,62:2.0,63:1.0,64:1.0,65:1.0,66:1.0,67:2.0}};
+const bufs={},ready={};
+const wait=s=>new Promise(r=>setTimeout(r,s*1000+150));
+function sampleKind(){const k=sound();return k==='guitar'||k==='voice'?k:null}
+function loadSample(k,m){
+  const key=k+m;
+  if(!bufs[key])bufs[key]=fetch(`sounds/${k}/${m}.mp3`).then(r=>{if(!r.ok)throw new Error('missing');return r.arrayBuffer()})
+    .then(a=>new Promise((res,rej)=>ctx.decodeAudioData(a,res,rej)))
+    .then(b=>{let p=0;const d=b.getChannelData(0);for(let i=0;i<d.length;i++){const x=Math.abs(d[i]);if(x>p)p=x}ready[key]={b,norm:1/(p||1)};return ready[key]})
+    .catch(()=>{delete bufs[key];return null});
+  return bufs[key];
 }
-const VOICE_GAIN=6;
-function pluck(m,dur,vol){
-  const sr=ctx.sampleRate,f=hz(m),N=Math.max(2,Math.round(sr/f-.5)),len=Math.floor(sr*dur);
-  const b=ctx.createBuffer(1,len,sr),d=b.getChannelData(0),ring=new Float32Array(N);
-  let prev=0;for(let i=0;i<N;i++){prev=.5*prev+.5*(Math.random()*2-1);ring[i]=prev}
-  let idx=0,peak=0;
-  for(let i=0;i<len;i++){const a=ring[idx],nx=ring[(idx+1)%N];ring[idx]=.997*.5*(a+nx);d[i]=a;if(Math.abs(a)>peak)peak=Math.abs(a);idx=(idx+1)%N}
-  const s=ctx.createBufferSource(),g=ctx.createGain(),t=ctx.currentTime;s.buffer=b;s.playbackRate.value=f*(N+.5)/sr;
-  g.gain.setValueAtTime(vol*1.6/(peak||1),t);g.gain.setValueAtTime(vol*1.6/(peak||1),t+dur-.08);g.gain.linearRampToValueAtTime(0,t+dur);
-  s.connect(g).connect(ctx.destination);s.start(t);
-  return e=>{try{g.gain.cancelScheduledValues(e);g.gain.setValueAtTime(g.gain.value,e);g.gain.linearRampToValueAtTime(0,e+.08);s.stop(e+.1)}catch(_){}};
+function playBuf(s,k,m,vol,loop){
+  const t=ctx.currentTime,src=ctx.createBufferSource(),g=ctx.createGain(),lv=vol*1.3*s.norm;
+  src.buffer=s.b;src.playbackRate.value=2**(-((SHARP[k]||{})[m]||0)/1200);
+  if(loop){src.loop=true;src.loopStart=.6;src.loopEnd=Math.min(2.4,s.b.duration-.2)}
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(lv,t+.015);
+  src.connect(g).connect(ctx.destination);src.start(t);
+  return e=>{e=Math.max(e,ctx.currentTime);try{g.gain.cancelScheduledValues(e);g.gain.setValueAtTime(lv,e);g.gain.linearRampToValueAtTime(0,e+.1);src.stop(e+.12)}catch(_){}};
 }
-function playTone(m,dur=1.5,vol=.35){
-  const kind=sound();
-  if(kind==='guitar')pluck(m,dur,vol);
-  else if(kind==='ah'||kind==='oo'){const stop=voiceNote(m,vol*.9,kind);stop(ctx.currentTime+dur-.12)}
-  else toneNote(m,dur,vol);
-  return new Promise(r=>setTimeout(r,dur*1000+150));
+async function playTone(m,dur=1.5,vol=.35){
+  const k=sampleKind();
+  if(k){const s=ready[k+m]||await loadSample(k,m);if(s){playBuf(s,k,m,vol,false)(ctx.currentTime+dur-.1);return wait(dur)}}
+  toneNote(m,dur,vol);return wait(dur);
 }
 
 // YIN pitch detection
@@ -310,9 +301,9 @@ function pickNote(){
 
 let droneStop=null;
 function startDrone(m){
-  const kind=sound();
-  if(kind==='ah'||kind==='oo'){const stop=voiceNote(m,.2,kind);droneStop=()=>{stop(ctx.currentTime);droneStop=null};return}
-  if(kind==='guitar'){let s=pluck(m,1.6,.22);const iv=setInterval(()=>{s=pluck(m,1.6,.22)},1400);droneStop=()=>{clearInterval(iv);s(ctx.currentTime);droneStop=null};return}
+  const k=sampleKind(),s=k&&ready[k+m];
+  if(s&&k==='voice'){const stop=playBuf(s,k,m,.2,true);droneStop=()=>{stop(ctx.currentTime);droneStop=null};return}
+  if(s){let stop=playBuf(s,k,m,.22,false);const iv=setInterval(()=>{stop(ctx.currentTime);stop=playBuf(s,k,m,.22,false)},1500);droneStop=()=>{clearInterval(iv);stop(ctx.currentTime);droneStop=null};return}
   const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
   const amps=[0,1,.55,.3,.15];
   o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(amps.length),new Float32Array(amps)));
@@ -336,6 +327,7 @@ async function round(same){
   $('target').textContent=nm(target);$('sungline').textContent='';clearNeedle();trail=[];drawTrace();
   $('bar').firstElementChild.style.width='0';
   status('Listen…');
+  const sk=sampleKind();if(sk)await loadSample(sk,target);
   await playTone(target);
   if(mode!=='round')return;
   const guide=$('guide').value;
