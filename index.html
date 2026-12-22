@@ -111,7 +111,7 @@ h2{font-size:22px;font-weight:700;margin:28px 4px 8px}
   <label>Order<select id="order"><option value="random">Random</option><option value="up">Low to high</option><option value="down">High to low</option><option value="weak">Weakest notes most</option></select></label>
   <label>Singing time<select id="dur"><option value="2.5">2.5 sec</option><option value="3.5" selected>3.5 sec</option><option value="5">5 sec</option></select></label>
   <label>Hands-free<input type="checkbox" class="sw" id="auto"></label>
-  <label>Reference sound<select id="sound"><option value="guitar">Guitar</option><option value="voice">Voice</option><option value="tone">Tone</option></select></label>
+  <label>Reference sound<select id="sound"><option value="guitar">Guitar</option><option value="piano">Piano</option><option value="tone">Tone</option></select></label>
   <label>Guide note<select id="guide"><option value="off">Off</option><option value="blips">Blips</option><option value="constant">Constant</option></select></label>
 </section>
 <p class="foot">Guide note plays the target while you sing. Constant keeps the note playing the whole time you sing, so you can lock onto it. Wear headphones, or the mic will hear the note instead of you. Blips plays short bursts and only listens in the gaps, so it works without headphones.</p>
@@ -138,7 +138,7 @@ h2{font-size:22px;font-weight:700;margin:28px 4px 8px}
   <button id="clear">Clear History</button>
 </div>
 <div id="copied"></div>
-<p class="foot">100 cents is one semitone, the same as one fret on a guitar. The needle shows up to one semitone either way and the graph up to two. Your score is the share of the note held within 25 cents of the target. The right note in another octave still counts, and is flagged. Guitar and voice samples from the FluidR3 GM soundfont by Frank Wen (CC BY 3.0).</p>
+<p class="foot">100 cents is one semitone, the same as one fret on a guitar. The needle shows up to one semitone either way and the graph up to two. Your score is the share of the note held within 25 cents of the target. The right note in another octave still counts, and is flagged. Guitar and piano samples from the FluidR3 GM soundfont by Frank Wen (CC BY 3.0).</p>
 
 </main>
 
@@ -157,7 +157,7 @@ const colFor=v=>v>=70?'var(--green)':v>=45?'var(--orange)':'var(--red)';
 const lo=$('lo'),hi=$('hi');
 for(let m=36;m<=67;m++){lo.add(new Option(nm(m),m));hi.add(new Option(nm(m),m))}
 const s=store.get('pt-settings',{lo:45,hi:52,order:'random',dur:'3.5',auto:false,guide:'off',sound:'guitar'});
-lo.value=s.lo;hi.value=s.hi;$('order').value=s.order;$('dur').value=s.dur;$('auto').checked=!!s.auto;$('guide').value=s.guide||(s.drone?'blips':'off');$('sound').value=['guitar','voice','tone'].includes(s.sound)?s.sound:'guitar';
+lo.value=s.lo;hi.value=s.hi;$('order').value=s.order;$('dur').value=s.dur;$('auto').checked=!!s.auto;$('guide').value=s.guide||(s.drone?'blips':'off');$('sound').value=['guitar','piano','tone'].includes(s.sound)?s.sound:'guitar';
 const saveSettings=()=>store.set('pt-settings',{lo:+lo.value,hi:+hi.value,order:$('order').value,dur:$('dur').value,auto:$('auto').checked,guide:$('guide').value,sound:$('sound').value});
 for(const id of['lo','hi','order','dur','auto','guide','sound'])$(id).addEventListener('change',()=>{if(+lo.value>+hi.value)hi.value=lo.value;saveSettings();seqPos=-1});
 
@@ -190,12 +190,12 @@ function toneNote(m,dur=1.5,vol=.35){
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(vol/7,t+dur-.06);g.gain.linearRampToValueAtTime(0,t+dur);
   o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+dur);
 }
-// Reference sounds: recorded nylon guitar and voice samples (FluidR3 GM, CC BY 3.0), or the plain tone.
+// Reference sounds: recorded nylon guitar and piano samples (FluidR3 GM, CC BY 3.0), or the plain tone.
 const sound=()=>$('sound').value;
-const SHARP={voice:{36:6.0,37:6.0,38:7.0,39:7.0,40:6.0,41:6.0,42:4.0,43:4.0,44:3.0,45:5.0,46:5.0,47:5.0,48:4.0,49:3.0,50:3.0,51:4.0,52:5.0,53:3.0,54:3.0,55:3.0,56:3.0,57:4.0,58:3.0,59:3.0,60:2.0,61:1.0,62:2.0,63:1.0,64:1.0,65:1.0,66:1.0,67:2.0}};
+const SHARP={piano:{36:12.8,37:12.8,38:13.0,39:12.9,40:13.2,41:12.8,42:12.5,43:17.0,44:17.3,45:17.8,46:16.6,47:13.1,48:12.8,49:12.4,50:11.9,51:8.5,52:8.5,53:8.0,54:7.9,55:10.7,56:10.5,57:10.9,58:10.6,59:13.8,60:13.7,61:13.6,62:14.5,63:22.4,64:22.4,65:22.3,66:21.0,67:5.6}};
 const bufs={},ready={};
 const wait=s=>new Promise(r=>setTimeout(r,s*1000+150));
-function sampleKind(){const k=sound();return k==='guitar'||k==='voice'?k:null}
+function sampleKind(){const k=sound();return k==='guitar'||k==='piano'?k:null}
 function loadSample(k,m){
   const key=k+m;
   if(!bufs[key])bufs[key]=fetch(`sounds/${k}/${m}.mp3`).then(r=>{if(!r.ok)throw new Error('missing');return r.arrayBuffer()})
@@ -302,8 +302,7 @@ function pickNote(){
 let droneStop=null;
 function startDrone(m){
   const k=sampleKind(),s=k&&ready[k+m];
-  if(s&&k==='voice'){const stop=playBuf(s,k,m,.2,true);droneStop=()=>{stop(ctx.currentTime);droneStop=null};return}
-  if(s){let stop=playBuf(s,k,m,.22,false);const iv=setInterval(()=>{stop(ctx.currentTime);stop=playBuf(s,k,m,.22,false)},1500);droneStop=()=>{clearInterval(iv);stop(ctx.currentTime);droneStop=null};return}
+  if(s){let stop=playBuf(s,k,m,.22,false);const iv=setInterval(()=>{stop(ctx.currentTime);stop=playBuf(s,k,m,.22,false)},k==='piano'?2000:1500);droneStop=()=>{clearInterval(iv);stop(ctx.currentTime);droneStop=null};return}
   const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
   const amps=[0,1,.55,.3,.15];
   o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(amps.length),new Float32Array(amps)));
